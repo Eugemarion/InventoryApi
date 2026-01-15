@@ -1,27 +1,66 @@
-# InventoryApi (.NET 8) — REST API + EF Core + SQLite
+# Sistema de Gestión de Inventario
 
-API REST para gestionar un inventario de productos, con persistencia en SQLite mediante Entity Framework Core y pruebas desde Swagger (OpenAPI).
+Aplicación **full-stack** para la gestión de inventario desarrollada con **ASP.NET Core (.NET)** y **React**.  
+El sistema implementa autenticación mediante JWT, control de acceso por roles y rutas protegidas en frontend y backend.
 
-## Stack
-- .NET 8 (ASP.NET Core Web API)
-- Entity Framework Core 8
-- SQLite
-- Swagger / OpenAPI
+---
 
-## Features
-- CRUD de productos (GET/POST/PUT/PATCH/DELETE)
-- SKU único (conflicto 409 si está duplicado)
-- Regla de negocio: el stock no puede quedar negativo
-- Ajuste de stock por delta (`PATCH /api/products/{id}/stock?delta=-3`)
+## Descripción
+
+Este proyecto demuestra una integración completa entre una API REST en .NET y un frontend en React, abordando aspectos reales como autenticación, autorización, roles de usuario, protección de endpoints y manejo de errores.
+
+---
+
+## Funcionalidades
+
+- Autenticación con JWT utilizando ASP.NET Identity
+- Control de acceso basado en roles (Admin / User)
+- Endpoints protegidos en la API
+- Rutas protegidas en el frontend
+- Gestión de productos
 - Reportes:
-  - Stock bajo
-  - Total stock por categoría
+  - Stock bajo (umbral configurable)
+  - Stock agrupado por categoría
   - Valor total del inventario
+- Base de datos SQLite con Entity Framework Core
 
-## Cómo correr el proyecto
-1. Clonar el repo
-2. Restaurar dependencias (si hace falta)
-3. Ejecutar:
+---
 
-```bash
-dotnet run
+## Arquitectura
+
+### Backend
+- ASP.NET Core Web API
+- Entity Framework Core
+- ASP.NET Identity
+- Autenticación JWT
+- SQLite
+
+### Frontend
+- React
+- React Router
+- Axios con interceptor de autenticación
+- Guards de rutas según autenticación y rol
+
+---
+
+## Seguridad
+
+- Envío de tokens JWT mediante `Authorization: Bearer`
+- Endpoints protegidos con `[Authorize]` y control por roles
+- Protección de rutas en React:
+  - RequireAuth
+  - RequireAdmin
+  - RequireGuest
+- Validación de permisos tanto en frontend como en backend
+
+---
+
+## Roles y Permisos
+
+| Rol   | Acceso a Productos | Acceso a Reportes |
+|------|--------------------|-------------------|
+| User | Sí                 | No                |
+| Admin| Sí                 | Sí                |
+
+---
+
