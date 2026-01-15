@@ -3,6 +3,12 @@ using InventoryApi.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using InventoryApi.DTOs;
+using InventoryApi.DTOs;
+using InventoryApi.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+
 
 namespace InventoryApi.Controllers
 {
@@ -19,6 +25,7 @@ namespace InventoryApi.Controllers
 
         // GET: api/products
         [HttpGet]
+        [AllowAnonymous]
         public async Task<ActionResult<List<Producto>>> GetAll(
             [FromQuery] string? search,
             [FromQuery] string? category)
@@ -48,6 +55,7 @@ namespace InventoryApi.Controllers
 
         // GET: api/products/5
         [HttpGet("{id:int}")]
+        [AllowAnonymous]
         public async Task<ActionResult<Producto>> GetById(int id)
         {
             var p = await _db.Productos.FindAsync(id);
@@ -58,6 +66,7 @@ namespace InventoryApi.Controllers
 
         // POST: api/products
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Create(ProductoCreateDto dto)
         {
             // Con [ApiController], si el DTO no cumple DataAnnotations,
@@ -88,6 +97,7 @@ namespace InventoryApi.Controllers
 
         // PUT: api/products/5
         [HttpPut("{id:int}")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Update(int id, ProductoUpdateDto dto)
         {
             var p = await _db.Productos.FindAsync(id);
@@ -109,6 +119,7 @@ namespace InventoryApi.Controllers
 
         // DELETE: api/products/5
         [HttpDelete("{id:int}")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Delete(int id)
         {
             var p = await _db.Productos.FindAsync(id);
@@ -122,6 +133,7 @@ namespace InventoryApi.Controllers
 
         // PATCH: api/products/5/stock?delta=-3
         [HttpPatch("{id:int}")]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult> Patch(int id, ProductoPatchDto dto)
         {
             var p = await _db.Productos.FindAsync(id);
@@ -139,6 +151,76 @@ namespace InventoryApi.Controllers
             await _db.SaveChangesAsync();
             return Ok(p);
         }
+
+        // POST: api/products/{id}/movements
+        [HttpPost("{id:int}/movements")]
+        [Authorize(Roles = "Admin")]
+        public async Task<ActionResult> CreateMovement(int id, StockMovementCreateDto dto)
+        {
+            var producto = await _db.Productos.FindAsync(id);
+            if (producto == null) return NotFound("Producto no encontrado.");
+
+            int delta = dto.Tipo switch
+            {
+                StockMovementType.Entrada => dto.Cantidad,
+                StockMovementType.Salida => -dto.Cantidad,
+                StockMovementType.Ajuste => dto.Cantidad, // puede ser + o -
+                _ => 0
+            };
+
+            int nuevoStock = producto.Stock + delta;
+            if (nuevoStock < 0)
+                return BadRequest("El stock no puede quedar negativo.");
+
+            // Actualizamos stock
+            producto.Stock = nuevoStock;
+
+            // Registramos movimiento
+            var movimiento = new StockMovement
+            {
+                ProductoId = producto.Id,
+                Tipo = dto.Tipo,
+                Cantidad = dto.Cantidad,
+                Motivo = dto.Motivo,
+                Fecha = DateTime.UtcNow
+            };
+
+            _db.StockMovements.Add(movimiento);
+            await _db.SaveChangesAsync();
+
+            return Ok(new
+            {
+                producto.Id,
+                producto.Nombre,
+                StockAnterior = nuevoStock - delta,
+                StockActual = producto.Stock
+            });
+        }
+
+        // GET: api/products/{id}/movements
+        [HttpGet("{id:int}/movements")]
+        [Authorize]
+        public async Task<ActionResult> GetMovements(int id)
+        {
+            bool existe = await _db.Productos.AnyAsync(p => p.Id == id);
+            if (!existe) return NotFound("Producto no encontrado.");
+
+            var movimientos = await _db.StockMovements
+                .Where(m => m.ProductoId == id)
+                .OrderByDescending(m => m.Fecha)
+                .Select(m => new
+                {
+                    m.Id,
+                    m.Tipo,
+                    m.Cantidad,
+                    m.Motivo,
+                    m.Fecha
+                })
+                .ToListAsync();
+
+            return Ok(movimientos);
+        }
+
 
     }
 }

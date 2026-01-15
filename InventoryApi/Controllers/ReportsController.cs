@@ -56,12 +56,17 @@ namespace InventoryApi.Controllers
 
         // GET: /api/products/reports/total-value
         [HttpGet("total-value")]
-        public async Task<ActionResult> TotalValue()
+        public async Task<IActionResult> TotalValue()
         {
-            var total = await _db.Productos
-                .SumAsync(p => p.Precio * p.Stock);
+            var totalDouble = await _db.Productos
+                .Select(p => (double)p.Precio * p.Stock)
+                .SumAsync();
 
-            return Ok(new { TotalValue = total });
+            // Si querés 2 decimales (recomendado para dinero)
+            var total = Math.Round((decimal)totalDouble, 2);
+
+            return Ok(total);
         }
+
     }
 }
